@@ -27,6 +27,7 @@ def run_pipeline(
     motion_threshold: float = 0.22,
     api_key: str | None = None,
     use_live_vlm: bool = False,
+    live_vlm_on_simulated: bool = False,
     model_name: str = "gemini-3.5-flash-lite",
     vlm_cache: dict[str, dict[str, Any]] | None = None,
     rules: dict[str, Any] | None = None,
@@ -47,23 +48,32 @@ def run_pipeline(
     slow_latencies: list[float] = []
     analyzer_modes: set[str] = set()
     vlm_errors: list[str] = []
+    quota_exhausted = False
 
     alert_counter = 1
     slow_counter = 1
 
     for raw in kept_frames:
-        # 1. Perception / VLM stage (fused with telemetry + episodic memory)
+        # 1. Perception / VLM stage — conserve API quota by calling live VLM only on real
+        #    uploaded image/video bytes unless live_vlm_on_simulated is explicitly enabled.
+        should_call_vlm = (
+            use_live_vlm
+            and not quota_exhausted
+            and (raw.image_bytes is not None or live_vlm_on_simulated)
+        )
         mem_brief = memory.context_brief()
         analysis, mode, _, vlm_err = analyze_frame_with_provider(
             frame=raw,
             memory_summary=mem_brief,
             api_key=api_key,
-            use_live_vlm=use_live_vlm,
+            use_live_vlm=should_call_vlm,
             model_name=model_name,
             vlm_cache=vlm_cache,
         )
         if vlm_err:
             vlm_errors.append(f"[{raw.frame_id}] {vlm_err}")
+            if "429" in vlm_err or "RESOURCE_EXHAUSTED" in vlm_err:
+                quota_exhausted = True  # stop hammering remaining frames in this batch
         analyzer_modes.add(mode)
         detections = coerce_detections(analysis.get("detections") or [])
         description = str(analysis.get("description") or raw.visual_caption_hint)

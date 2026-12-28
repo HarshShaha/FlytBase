@@ -289,7 +289,12 @@ with st.sidebar:
         use_live_vlm = st.checkbox(
             "Enable live Gemini calls",
             value=bool(get_effective_api_key(user_api_key) and active_sid == "uploaded_session"),
-            help="Calls Gemini on each uploaded frame (cached in session so scrubbing won't burn quota).",
+            help="Runs Gemini on uploaded images/videos (cached in session). Simulated scenarios stay local to save daily free-tier quota.",
+        )
+        live_on_sim = st.checkbox(
+            "Also call Gemini on simulated scenarios",
+            value=False,
+            help="Off by default so preloaded 12-frame demo scenarios don't burn your 20 req/day free-tier quota.",
         )
         if st.session_state.vlm_cache and st.button("Clear VLM Cache / Re-run", width="stretch"):
             st.session_state.vlm_cache.clear()
@@ -336,6 +341,7 @@ with st.spinner(f"Analyzing frames with {gemini_model}...") if (use_live_vlm and
         motion_threshold=motion_thresh,
         api_key=effective_key,
         use_live_vlm=use_live_vlm,
+        live_vlm_on_simulated=live_on_sim,
         model_name=gemini_model,
         vlm_cache=st.session_state.vlm_cache,
     )
@@ -819,10 +825,11 @@ with tab_inject:
             "Without a Gemini API key, images run through the offline CV heuristic scanner; "
             "add a Gemini key in the sidebar for full multimodal VLM captioning."
         )
-        uc1, uc2, uc3 = st.columns(3)
+        uc1, uc2, uc3, uc4 = st.columns(4)
         up_zone = uc1.selectbox("Assigned Zone", [z for z in ZONES.keys() if z != "Unknown"], key="up_zone")
         up_time = uc2.text_input("Clip Start Time (HH:MM)", "00:05", key="up_time")
-        up_cam = uc3.selectbox("Camera Mode", ["RGB", "NIGHT", "THERMAL"], key="up_cam")
+        up_cam = uc3.selectbox("Camera Mode", ["NIGHT", "RGB", "THERMAL"], key="up_cam")
+        up_max = uc4.slider("Max Keyframes", 2, 10, 5, key="up_max", help="Fewer keyframes save free-tier Gemini quota.")
 
         uploaded = st.file_uploader(
             "Upload Image (JPG/PNG) or Short Video (MP4/MOV/AVI)",
@@ -834,7 +841,7 @@ with tab_inject:
                 with st.spinner("Extracting motion-gated keyframes with OpenCV..."):
                     frames_out = extract_video_keyframes(
                         data,
-                        max_frames=10,
+                        max_frames=int(up_max),
                         base_zone=up_zone,
                         start_time_hhmm=up_time,
                         camera_mode=up_cam,
