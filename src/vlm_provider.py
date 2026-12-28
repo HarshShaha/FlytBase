@@ -23,10 +23,12 @@ except Exception:  # pragma: no cover
     types = None  # type: ignore[assignment]
     HAS_GENAI = False
 
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
 AVAILABLE_GEMINI_MODELS = [
-    "gemini-2.5-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash",
     "gemini-2.5-flash-lite",
-    "gemini-2.0-flash",
+    "gemini-2.5-flash",
 ]
 
 
@@ -115,7 +117,7 @@ def analyze_frame_with_provider(
     memory_summary: str,
     api_key: str | None = None,
     use_live_vlm: bool = False,
-    model_name: str = "gemini-2.5-flash",
+    model_name: str = DEFAULT_GEMINI_MODEL,
     vlm_cache: dict[str, dict[str, Any]] | None = None,
 ) -> tuple[dict[str, Any], str, float, str | None]:
     """Analyze a frame using Gemini VLM (when enabled & keyed) or local telemetry-fused engine.
@@ -199,7 +201,7 @@ def synthesize_qa_with_gemini(
     question: str,
     context_text: str,
     api_key: str | None = None,
-    model_name: str = "gemini-2.5-flash",
+    model_name: str = DEFAULT_GEMINI_MODEL,
 ) -> str | None:
     """Optional live Gemini synthesis for follow-up Q&A grounded strictly in retrieved frames."""
     resolved_key = get_effective_api_key(api_key)

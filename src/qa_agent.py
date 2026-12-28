@@ -26,7 +26,7 @@ def answer_followup_question(
     tracks: list[EntityTrack],
     api_key: str | None = None,
     use_live_llm: bool = False,
-    model_name: str = "gemini-2.5-flash",
+    model_name: str = "gemini-3.5-flash-lite",
 ) -> QAResponse:
     """Retrieve matching frames via hybrid search and synthesize a concise cited answer."""
     q_low = question.lower().strip()

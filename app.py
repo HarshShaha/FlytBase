@@ -284,7 +284,7 @@ with st.sidebar:
             "Gemini Model",
             AVAILABLE_GEMINI_MODELS,
             index=0,
-            help="If 2.5-flash hits quota/404 on your key, try 2.5-flash-lite or 2.0-flash.",
+            help="Defaults to gemini-3.5-flash-lite (recommended for new Gemini API keys). Switch if your key uses another tier.",
         )
         use_live_vlm = st.checkbox(
             "Enable live Gemini calls",
@@ -360,7 +360,7 @@ if result.vlm_errors:
         f"**Gemini VLM fell back to local CV** ({len(result.vlm_errors)} frame error(s)). "
         f"First error: `{result.vlm_errors[0]}`\n\n"
         "Tip: Verify your API key has access to the selected model, check free-tier rate limits (`429`), "
-        "or try switching **Gemini Model** in the sidebar to `gemini-2.5-flash-lite` or `gemini-2.0-flash`."
+        "or try switching **Gemini Model** in the sidebar to another model (e.g., `gemini-3.5-flash-lite` or `gemini-3.5-flash`)."
     )
 elif use_live_vlm and effective_key and result.analyzer_mode == "gemini_vlm":
     st.success(

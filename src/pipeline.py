@@ -27,7 +27,7 @@ def run_pipeline(
     motion_threshold: float = 0.22,
     api_key: str | None = None,
     use_live_vlm: bool = False,
-    model_name: str = "gemini-2.5-flash",
+    model_name: str = "gemini-3.5-flash-lite",
     vlm_cache: dict[str, dict[str, Any]] | None = None,
     rules: dict[str, Any] | None = None,
 ) -> PipelineResult:
