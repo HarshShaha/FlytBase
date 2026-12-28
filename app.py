@@ -362,12 +362,20 @@ st.markdown(
 
 # Transparent VLM status / error reporting (never fail silently!)
 if result.vlm_errors:
+    gemini_ok_n = sum(1 for f in result.frames if f.analyzer_mode == "gemini_vlm")
+    first_err = result.vlm_errors[0]
+    is_503 = "503" in first_err or "UNAVAILABLE" in first_err
     st.warning(
-        f"**Gemini VLM fell back to local CV** ({len(result.vlm_errors)} frame error(s)). "
-        f"First error: `{result.vlm_errors[0]}`\n\n"
-        "Tip: Verify your API key has access to the selected model, check free-tier rate limits (`429`), "
-        "or try switching **Gemini Model** in the sidebar to another model (e.g., `gemini-3.5-flash-lite` or `gemini-3.5-flash`)."
+        f"**Gemini VLM partial fallback:** `{gemini_ok_n}/{len(result.frames)}` frame(s) analyzed by `{gemini_model}`; "
+        f"`{len(result.vlm_errors)}` fell back to local CV. First error: `{first_err}`\n\n"
+        + (
+            "Google's servers reported a temporary demand spike (`503`). Already-analyzed frames are safely cached — click below to retry only the failed frame(s)."
+            if is_503
+            else "Tip: Verify your API key access, check free-tier rate limits (`429`), or try switching **Gemini Model** in the sidebar."
+        )
     )
+    if is_503 and st.button("Retry Failed Frame(s)", key="retry_failed_vlm"):
+        st.rerun()
 elif use_live_vlm and effective_key and result.analyzer_mode == "gemini_vlm":
     st.success(
         f"**Live Gemini VLM Active (`{gemini_model}`)** — analyzed `{sum(1 for f in result.frames if f.analyzer_mode == 'gemini_vlm')}/{len(result.frames)}` frame(s) "
