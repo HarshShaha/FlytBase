@@ -1,0 +1,330 @@
+{
+  "experiment_1": {
+    "title": "Experiment 1: Keyframe Sampling Strategy (Cost vs. Event Recall)",
+    "assumption": "Extrapolated to 12 patrol hrs/day @ 1 FPS baseline (43,200 frames/dock/day) at $0.00025/VLM frame call.",
+    "results": [
+      {
+        "strategy": "Fixed (All frames)",
+        "raw_frames": 24,
+        "analyzed_frames": 24,
+        "reduction_pct": 0.0,
+        "critical_events_total": 8,
+        "critical_events_caught": 8,
+        "critical_events_missed": 0,
+        "event_recall": 1.0,
+        "est_vlm_calls_per_dock_day": 43200,
+        "est_cost_per_dock_day_usd": 10.8
+      },
+      {
+        "strategy": "Motion-Gated (\u03c4=0.15)",
+        "raw_frames": 24,
+        "analyzed_frames": 15,
+        "reduction_pct": 37.5,
+        "critical_events_total": 8,
+        "critical_events_caught": 8,
+        "critical_events_missed": 0,
+        "event_recall": 1.0,
+        "est_vlm_calls_per_dock_day": 27000,
+        "est_cost_per_dock_day_usd": 6.75
+      },
+      {
+        "strategy": "Motion-Gated (\u03c4=0.22, default)",
+        "raw_frames": 24,
+        "analyzed_frames": 15,
+        "reduction_pct": 37.5,
+        "critical_events_total": 8,
+        "critical_events_caught": 8,
+        "critical_events_missed": 0,
+        "event_recall": 1.0,
+        "est_vlm_calls_per_dock_day": 27000,
+        "est_cost_per_dock_day_usd": 6.75
+      },
+      {
+        "strategy": "Aggressive Gate (\u03c4=0.45)",
+        "raw_frames": 24,
+        "analyzed_frames": 12,
+        "reduction_pct": 50.0,
+        "critical_events_total": 8,
+        "critical_events_caught": 7,
+        "critical_events_missed": 1,
+        "event_recall": 0.875,
+        "est_vlm_calls_per_dock_day": 21600,
+        "est_cost_per_dock_day_usd": 5.4
+      }
+    ]
+  },
+  "experiment_2": {
+    "title": "Experiment 2: Alerting Context Ablation (24 Labeled Frames)",
+    "assumption": "Evaluated across all 3 scenarios (normal delivery, wildlife, repeat blue F150, midnight loitering, fence breach, fire/smoke, telemetry dropout, low battery).",
+    "results": [
+      {
+        "variant": "A. Naive Object Detector (no context)",
+        "precision": 0.545,
+        "recall": 0.75,
+        "f1": 0.632,
+        "tp": 6,
+        "fp": 5,
+        "fn": 2
+      },
+      {
+        "variant": "B. Time-Aware Rules Only (no memory)",
+        "precision": 1.0,
+        "recall": 0.875,
+        "f1": 0.933,
+        "tp": 7,
+        "fp": 0,
+        "fn": 1
+      },
+      {
+        "variant": "C. SentinelDock Two-Speed Agent",
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "tp": 8,
+        "fp": 0,
+        "fn": 0
+      }
+    ]
+  },
+  "experiment_3": {
+    "title": "Experiment 3: Frame Indexing Retrieval (Keyword SQL vs. Hybrid Semantic)",
+    "summary": [
+      {
+        "method": "SQL Keyword Baseline",
+        "hit_at_1": 0.8,
+        "hit_at_3": 0.9,
+        "avg_latency_ms": 0.266
+      },
+      {
+        "method": "Hybrid (SQL + Ontology TF-IDF)",
+        "hit_at_1": 0.9,
+        "hit_at_3": 1.0,
+        "avg_latency_ms": 1.611
+      }
+    ],
+    "per_query": [
+      {
+        "query": "show all truck events",
+        "expected": [
+          "F-003",
+          "F-004",
+          "F-005",
+          "F-008"
+        ],
+        "keyword_top3": [
+          "F-008",
+          "F-003",
+          "F-004"
+        ],
+        "hybrid_top3": [
+          "F-005",
+          "F-003",
+          "F-004"
+        ],
+        "keyword_hit3": true,
+        "hybrid_hit3": true
+      },
+      {
+        "query": "when did the pickup return twice",
+        "expected": [
+          "F-008"
+        ],
+        "keyword_top3": [
+          "F-008",
+          "F-003",
+          "F-004"
+        ],
+        "hybrid_top3": [
+          "F-008",
+          "F-003",
+          "F-004"
+        ],
+        "keyword_hit3": true,
+        "hybrid_hit3": true
+      },
+      {
+        "query": "suspicious activity near the entrance at night",
+        "expected": [
+          "F-010",
+          "F-011"
+        ],
+        "keyword_top3": [
+          "F-012",
+          "F-011",
+          "F-010"
+        ],
+        "hybrid_top3": [
+          "F-010",
+          "F-011",
+          "F-012"
+        ],
+        "keyword_hit3": true,
+        "hybrid_hit3": true
+      },
+      {
+        "query": "someone hiding along the boundary",
+        "expected": [
+          "F-012"
+        ],
+        "keyword_top3": [],
+        "hybrid_top3": [
+          "F-012",
+          "F-006",
+          "F-007"
+        ],
+        "keyword_hit3": false,
+        "hybrid_hit3": true
+      },
+      {
+        "query": "scheduled commercial drop off pallet",
+        "expected": [
+          "F-005"
+        ],
+        "keyword_top3": [
+          "F-005",
+          "F-003",
+          "F-004"
+        ],
+        "hybrid_top3": [
+          "F-005",
+          "F-004",
+          "F-003"
+        ],
+        "keyword_hit3": true,
+        "hybrid_hit3": true
+      },
+      {
+        "query": "dark vehicle parked by driveway",
+        "expected": [
+          "F-003",
+          "F-004"
+        ],
+        "keyword_top3": [
+          "F-004",
+          "F-012",
+          "F-011"
+        ],
+        "hybrid_top3": [
+          "F-004",
+          "F-010",
+          "F-005"
+        ],
+        "keyword_hit3": true,
+        "hybrid_hit3": true
+      },
+      {
+        "query": "unauthorized intruder midnight",
+        "expected": [
+          "F-010",
+          "F-011",
+          "F-012"
+        ],
+        "keyword_top3": [
+          "F-010"
+        ],
+        "hybrid_top3": [
+          "F-010",
+          "F-011",
+          "F-012"
+        ],
+        "keyword_hit3": true,
+        "hybrid_hit3": true
+      },
+      {
+        "query": "show ford f150 sightings",
+        "expected": [
+          "F-003",
+          "F-004",
+          "F-008"
+        ],
+        "keyword_top3": [
+          "F-008",
+          "F-003",
+          "F-004"
+        ],
+        "hybrid_top3": [
+          "F-003",
+          "F-004",
+          "F-008"
+        ],
+        "keyword_hit3": true,
+        "hybrid_hit3": true
+      },
+      {
+        "query": "low light perimeter incident",
+        "expected": [
+          "F-012"
+        ],
+        "keyword_top3": [
+          "F-012",
+          "F-011",
+          "F-005"
+        ],
+        "hybrid_top3": [
+          "F-006",
+          "F-012",
+          "F-007"
+        ],
+        "keyword_hit3": true,
+        "hybrid_hit3": true
+      },
+      {
+        "query": "pedestrian outside keypad after dark",
+        "expected": [
+          "F-010",
+          "F-011"
+        ],
+        "keyword_top3": [
+          "F-011",
+          "F-010",
+          "F-012"
+        ],
+        "hybrid_top3": [
+          "F-010",
+          "F-011",
+          "F-012"
+        ],
+        "keyword_hit3": true,
+        "hybrid_hit3": true
+      }
+    ]
+  },
+  "scale_tiers": [
+    {
+      "num_docks": 1,
+      "tier": "Single Node (Prototype)",
+      "recommended_infra": "Streamlit/FastAPI + SQLite + Local Disk / S3",
+      "raw_frames_per_day": 28800,
+      "gated_frames_per_day": 7200,
+      "raw_monthly_vlm_usd": 216.0,
+      "gated_monthly_vlm_usd": 54.0,
+      "monthly_savings_usd": 162.0,
+      "est_keyframe_storage_gb_month": 18.95,
+      "est_peak_vlm_qps": 0.2
+    },
+    {
+      "num_docks": 100,
+      "tier": "Regional Fleet",
+      "recommended_infra": "Edge Motion Gate + NATS/Redis Streams + FastAPI Workers + TimescaleDB + pgvector + S3",
+      "raw_frames_per_day": 2880000,
+      "gated_frames_per_day": 720000,
+      "raw_monthly_vlm_usd": 21600.0,
+      "gated_monthly_vlm_usd": 5400.0,
+      "monthly_savings_usd": 16200.0,
+      "est_keyframe_storage_gb_month": 1895.14,
+      "est_peak_vlm_qps": 25.0
+    },
+    {
+      "num_docks": 10000,
+      "tier": "Global Enterprise Fleet",
+      "recommended_infra": "On-Dock Edge YOLO + Kafka + Autoscaled GPU/VLM Pool + ClickHouse/Timescale + Qdrant + Tiered S3/Glacier",
+      "raw_frames_per_day": 288000000,
+      "gated_frames_per_day": 72000000,
+      "raw_monthly_vlm_usd": 2160000.0,
+      "gated_monthly_vlm_usd": 540000.0,
+      "monthly_savings_usd": 1620000.0,
+      "est_keyframe_storage_gb_month": 189514.16,
+      "est_peak_vlm_qps": 2500.0
+    }
+  ]
+}
