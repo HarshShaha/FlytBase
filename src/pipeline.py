@@ -27,6 +27,8 @@ def run_pipeline(
     motion_threshold: float = 0.22,
     api_key: str | None = None,
     use_live_vlm: bool = False,
+    model_name: str = "gemini-2.5-flash",
+    vlm_cache: dict[str, dict[str, Any]] | None = None,
     rules: dict[str, Any] | None = None,
 ) -> PipelineResult:
     """Execute full ingestion -> frame gate -> VLM/CV -> fast rules -> slow agent -> hybrid index."""
@@ -44,6 +46,7 @@ def run_pipeline(
     fast_latencies: list[float] = []
     slow_latencies: list[float] = []
     analyzer_modes: set[str] = set()
+    vlm_errors: list[str] = []
 
     alert_counter = 1
     slow_counter = 1
@@ -51,12 +54,16 @@ def run_pipeline(
     for raw in kept_frames:
         # 1. Perception / VLM stage (fused with telemetry + episodic memory)
         mem_brief = memory.context_brief()
-        analysis, mode, _ = analyze_frame_with_provider(
+        analysis, mode, _, vlm_err = analyze_frame_with_provider(
             frame=raw,
             memory_summary=mem_brief,
             api_key=api_key,
             use_live_vlm=use_live_vlm,
+            model_name=model_name,
+            vlm_cache=vlm_cache,
         )
+        if vlm_err:
+            vlm_errors.append(f"[{raw.frame_id}] {vlm_err}")
         analyzer_modes.add(mode)
         detections = coerce_detections(analysis.get("detections") or [])
         description = str(analysis.get("description") or raw.visual_caption_hint)
@@ -84,6 +91,9 @@ def run_pipeline(
             analyzer_mode=mode,
             alert_counter_start=slow_counter,
             rules=cfg,
+            vlm_risk_score=analysis.get("risk_score") if mode == "gemini_vlm" else None,
+            vlm_event_type=analysis.get("event_type") if mode == "gemini_vlm" else None,
+            vlm_recommendation=analysis.get("recommendation") if mode == "gemini_vlm" else None,
         )
         slow_counter += len(slow_alerts) + len(suppressed)
         slow_latencies.append(slow_ms)
@@ -128,4 +138,5 @@ def run_pipeline(
         avg_fast_path_ms=round(sum(fast_latencies) / max(1, len(fast_latencies)), 3),
         avg_slow_path_ms=round(sum(slow_latencies) / max(1, len(slow_latencies)), 3),
         est_tokens_saved_pct=tokens_saved_pct,
+        vlm_errors=vlm_errors,
     )

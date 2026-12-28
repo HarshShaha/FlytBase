@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -22,6 +23,12 @@ except Exception:  # pragma: no cover
     types = None  # type: ignore[assignment]
     HAS_GENAI = False
 
+AVAILABLE_GEMINI_MODELS = [
+    "gemini-2.5-flash",
+    "gemini-2.5-flash-lite",
+    "gemini-2.0-flash",
+]
+
 
 def get_effective_api_key(override_key: str | None = None) -> str | None:
     if override_key and override_key.strip():
@@ -30,12 +37,28 @@ def get_effective_api_key(override_key: str | None = None) -> str | None:
     return env_key.strip() if env_key else None
 
 
+def detect_image_mime(data: bytes) -> str:
+    """Detect image MIME type from header magic bytes."""
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if data.startswith(b"RIFF") and data[8:12] == b"WEBP":
+        return "image/webp"
+    return "image/jpeg"
+
+
+def make_vlm_cache_key(frame: RawFrameInput, model_name: str) -> str:
+    img_hash = hashlib.sha256(frame.image_bytes).hexdigest()[:12] if frame.image_bytes else "noimg"
+    t = frame.telemetry
+    return f"{model_name}|{frame.frame_id}|{img_hash}|{t.timestamp}|{t.zone}|{t.camera_mode}|{t.telemetry_missing}"
+
+
 def build_v2_prompt(frame: RawFrameInput, memory_summary: str) -> str:
-    """Prompt v2: telemetry-fused + episodic memory context with strict JSON output."""
+    """Prompt v2: telemetry-fused + episodic memory context with strict JSON output + bounding boxes."""
     t = frame.telemetry
     return (
-        "You are SentinelDock, an autonomous drone security analyst AI.\n"
-        "Analyze the attached aerial frame together with the synchronized drone telemetry and prior sighting memory.\n\n"
+        "You are SentinelDock, an autonomous drone & CCTV security analyst AI.\n"
+        "Analyze the attached frame carefully together with the synchronized telemetry and prior sighting memory.\n"
+        "Describe EVERY notable person, vehicle, action, clothing, lighting (day vs night/IR), and potential threat you actually see.\n\n"
         f"TELEMETRY:\n"
         f"- Time: {t.timestamp} (after_hours={is_after_hours(t.timestamp)})\n"
         f"- Zone: {t.zone}\n"
@@ -45,24 +68,44 @@ def build_v2_prompt(frame: RawFrameInput, memory_summary: str) -> str:
         f"- Scheduled Activity Window: {t.is_scheduled_window}\n"
         f"- Telemetry Missing: {t.telemetry_missing}\n\n"
         f"EPISODIC MEMORY (prior sightings today):\n{memory_summary or 'None yet.'}\n\n"
-        "Return ONLY valid JSON with keys:\n"
-        '{"description": str, "event_type": "normal|vehicle_entry|loitering|perimeter_breach|hazard|delivery|system", '
-        '"risk_score": int_0_to_100, "recommendation": str, '
-        '"detections": [{"label": str, "category": "vehicle|person|hazard|animal|equipment", '
-        '"confidence": float_0_to_1, "behavior": str, "signature": str}]}'
+        "Return ONLY valid JSON matching this exact schema:\n"
+        "{\n"
+        '  "description": "1-2 vivid, factual sentences describing what is in the image and any risk",\n'
+        '  "event_type": "normal | vehicle_entry | loitering | perimeter_breach | hazard | delivery | system",\n'
+        '  "risk_score": 0,\n'
+        '  "recommendation": "one concise actionable operator recommendation",\n'
+        '  "detections": [\n'
+        "    {\n"
+        '      "label": "short specific label e.g. person in hoodie, white SUV, blue Ford F150",\n'
+        '      "category": "vehicle | person | hazard | animal | equipment",\n'
+        '      "confidence": 0.9,\n'
+        '      "behavior": "running | walking | loitering | crouching | parked | entering | unloading | burning | present",\n'
+        '      "signature": "category:stable_short_id",\n'
+        '      "attributes": {"color": "...", "details": "..."},\n'
+        '      "box_2d": [ymin, xmin, ymax, xmax]\n'
+        "    }\n"
+        "  ]\n"
+        "}\n"
+        "Where box_2d uses integer coordinates scaled 0 to 1000 relative to the image height and width."
     )
 
 
 def _extract_json(text: str) -> dict[str, Any] | None:
     text = text.strip()
+    # Strip optional markdown code fences
+    if text.startswith("```"):
+        text = re.sub(r"^```(?:json)?\s*", "", text, flags=re.IGNORECASE)
+        text = re.sub(r"\s*```$", "", text)
     try:
-        return json.loads(text)
+        obj = json.loads(text)
+        return obj if isinstance(obj, dict) else None
     except json.JSONDecodeError:
         match = re.search(r"\{.*\}", text, flags=re.DOTALL)
         if not match:
             return None
         try:
-            return json.loads(match.group(0))
+            obj = json.loads(match.group(0))
+            return obj if isinstance(obj, dict) else None
         except json.JSONDecodeError:
             return None
 
@@ -72,35 +115,58 @@ def analyze_frame_with_provider(
     memory_summary: str,
     api_key: str | None = None,
     use_live_vlm: bool = False,
-) -> tuple[dict[str, Any], str, float]:
-    """Analyze a frame using Gemini 2.5 Flash (when enabled & keyed) or local telemetry-fused engine.
+    model_name: str = "gemini-2.5-flash",
+    vlm_cache: dict[str, dict[str, Any]] | None = None,
+) -> tuple[dict[str, Any], str, float, str | None]:
+    """Analyze a frame using Gemini VLM (when enabled & keyed) or local telemetry-fused engine.
 
-    Returns: (analysis_dict, analyzer_mode, elapsed_ms)
+    Returns: (analysis_dict, analyzer_mode, elapsed_ms, error_message)
     """
     t0 = time.perf_counter()
     resolved_key = get_effective_api_key(api_key)
+    vlm_error: str | None = None
 
-    if use_live_vlm and resolved_key and HAS_GENAI and (frame.image_bytes or frame.visual_caption_hint):
-        try:
-            client = genai.Client(api_key=resolved_key)
-            prompt = build_v2_prompt(frame, memory_summary)
-            contents: list[Any] = [prompt]
-            if frame.image_bytes:
-                contents.append(types.Part.from_bytes(data=frame.image_bytes, mime_type="image/jpeg"))
-            elif frame.visual_caption_hint:
-                contents.append(f"Visual scene description: {frame.visual_caption_hint}")
+    if use_live_vlm:
+        if not HAS_GENAI:
+            vlm_error = "google-genai package is not installed."
+        elif not resolved_key:
+            vlm_error = "Gemini API key is missing."
+        elif frame.image_bytes or frame.visual_caption_hint:
+            cache_key = make_vlm_cache_key(frame, model_name)
+            if vlm_cache is not None and cache_key in vlm_cache:
+                cached = vlm_cache[cache_key]
+                return cached, "gemini_vlm", 0.0, None
 
-            resp = client.models.generate_content(
-                model="gemini-2.5-flash",
-                contents=contents,
-            )
-            parsed = _extract_json(resp.text or "")
-            if parsed and "description" in parsed:
-                elapsed = (time.perf_counter() - t0) * 1000
-                return parsed, "gemini_vlm", round(elapsed, 2)
-        except Exception:
-            # Graceful fallback ensures reviewer demos never hard-crash on API quota/network errors.
-            pass
+            try:
+                client = genai.Client(api_key=resolved_key)
+                prompt = build_v2_prompt(frame, memory_summary)
+                contents: list[Any] = [prompt]
+                if frame.image_bytes:
+                    mime = detect_image_mime(frame.image_bytes)
+                    contents.append(types.Part.from_bytes(data=frame.image_bytes, mime_type=mime))
+                elif frame.visual_caption_hint:
+                    contents.append(f"Visual scene description: {frame.visual_caption_hint}")
+
+                cfg = types.GenerateContentConfig(
+                    response_mime_type="application/json",
+                    temperature=0.1,
+                )
+                resp = client.models.generate_content(
+                    model=model_name,
+                    contents=contents,
+                    config=cfg,
+                )
+                raw_text = (getattr(resp, "text", None) or "").strip()
+                parsed = _extract_json(raw_text)
+                if parsed and parsed.get("description"):
+                    if vlm_cache is not None:
+                        vlm_cache[cache_key] = parsed
+                    elapsed = (time.perf_counter() - t0) * 1000
+                    return parsed, "gemini_vlm", round(elapsed, 2), None
+                preview = raw_text[:180].replace("\n", " ")
+                vlm_error = f"{model_name} returned non-JSON or missing description: {preview!r}"
+            except Exception as exc:
+                vlm_error = f"{model_name} error ({type(exc).__name__}): {exc}"
 
     # Local analyzer path: use structured hints for simulated frames, or CV heuristics for uploads
     if frame.detections_hint or (frame.visual_caption_hint and not frame.image_bytes):
@@ -125,6 +191,7 @@ def analyze_frame_with_provider(
         },
         mode,
         round(elapsed, 2),
+        vlm_error,
     )
 
 
@@ -132,6 +199,7 @@ def synthesize_qa_with_gemini(
     question: str,
     context_text: str,
     api_key: str | None = None,
+    model_name: str = "gemini-2.5-flash",
 ) -> str | None:
     """Optional live Gemini synthesis for follow-up Q&A grounded strictly in retrieved frames."""
     resolved_key = get_effective_api_key(api_key)
@@ -142,34 +210,66 @@ def synthesize_qa_with_gemini(
         prompt = (
             "You are SentinelDock Security Analyst. Answer the user's question concisely (2-4 sentences) "
             "using ONLY the indexed drone frame records, alerts, and entity tracks below. "
-            "Always cite frame IDs like [F-003] and timestamps. If data is absent, say so explicitly.\n\n"
+            "Always cite frame IDs like [U-001] or [F-003] and timestamps. If data is absent, say so explicitly.\n\n"
             f"CONTEXT:\n{context_text}\n\nQUESTION: {question}"
         )
-        resp = client.models.generate_content(model="gemini-2.5-flash", contents=prompt)
+        resp = client.models.generate_content(model=model_name, contents=prompt)
         return (resp.text or "").strip() or None
     except Exception:
         return None
 
 
+def _parse_bbox(d: dict[str, Any]) -> tuple[float, float, float, float] | None:
+    bbox = d.get("bbox_norm")
+    if isinstance(bbox, (list, tuple)) and len(bbox) == 4:
+        try:
+            x1, y1, x2, y2 = [max(0.0, min(1.0, float(v))) for v in bbox]
+            if x2 > x1 and y2 > y1:
+                return (x1, y1, x2, y2)
+        except (TypeError, ValueError):
+            pass
+
+    box_2d = d.get("box_2d")
+    if isinstance(box_2d, (list, tuple)) and len(box_2d) == 4:
+        try:
+            ymin, xmin, ymax, xmax = [float(v) for v in box_2d]
+            scale = 1000.0 if max(ymin, xmin, ymax, xmax) > 1.5 else 1.0
+            x1 = max(0.0, min(1.0, xmin / scale))
+            y1 = max(0.0, min(1.0, ymin / scale))
+            x2 = max(0.0, min(1.0, xmax / scale))
+            y2 = max(0.0, min(1.0, ymax / scale))
+            if x2 > x1 and y2 > y1:
+                return (x1, y1, x2, y2)
+        except (TypeError, ValueError):
+            pass
+    return None
+
+
 def coerce_detections(raw_dets: list[dict[str, Any]]) -> list[Detection]:
     result: list[Detection] = []
     for d in raw_dets:
+        if not isinstance(d, dict):
+            continue
         label = str(d.get("label", "object")).strip()
         category = str(d.get("category", "equipment")).strip().lower()
         if category not in {"vehicle", "person", "hazard", "animal", "equipment", "none"}:
             category = "equipment"
         sig = str(d.get("signature") or f"{category}:{re.sub(r'[^a-z0-9]+', '_', label.lower()).strip('_')}")
-        bbox = d.get("bbox_norm")
-        bbox_tuple = tuple(bbox) if isinstance(bbox, (list, tuple)) and len(bbox) == 4 else None
+        attrs = d.get("attributes")
+        attrs_dict = {str(k): str(v) for k, v in attrs.items()} if isinstance(attrs, dict) else {}
+        try:
+            conf = max(0.0, min(1.0, float(d.get("confidence", 0.75))))
+        except (TypeError, ValueError):
+            conf = 0.75
         result.append(
             Detection(
                 label=label,
                 category=category,  # type: ignore[arg-type]
-                confidence=float(d.get("confidence", 0.75)),
-                attributes=dict(d.get("attributes") or {}),
-                bbox_norm=bbox_tuple,  # type: ignore[arg-type]
+                confidence=conf,
+                attributes=attrs_dict,
+                bbox_norm=_parse_bbox(d),
                 signature=sig,
-                behavior=str(d.get("behavior", "present")),
+                behavior=str(d.get("behavior", "present")).strip().lower(),
             )
         )
     return result

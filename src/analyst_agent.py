@@ -108,6 +108,9 @@ def deliberative_reason_frame(
     analyzer_mode: str,
     alert_counter_start: int = 1,
     rules: dict[str, Any] | None = None,
+    vlm_risk_score: int | None = None,
+    vlm_event_type: str | None = None,
+    vlm_recommendation: str | None = None,
 ) -> tuple[ProcessedFrame, list[AlertRecord], list[AlertRecord], float]:
     """Run slow-path reasoning: link entities, detect repeat visits & dwell loitering, suppress FPs."""
     t0 = time.perf_counter()
@@ -275,6 +278,22 @@ def deliberative_reason_frame(
     if tel.telemetry_missing:
         tags.append("telemetry_dropout")
         context_notes.append("Degraded telemetry detected — fell back to vision-only context.")
+
+    # Blend live VLM judgment when provided (never lowers deterministic fast-path safety risk)
+    if vlm_risk_score is not None:
+        try:
+            vr = max(0, min(100, int(vlm_risk_score)))
+            if vr > risk_score:
+                risk_score = vr
+        except (TypeError, ValueError):
+            pass
+    if vlm_event_type and event_type == "normal":
+        allowed_events = {"normal", "vehicle_entry", "loitering", "perimeter_breach", "hazard", "system", "delivery"}
+        vt = str(vlm_event_type).strip().lower()
+        if vt in allowed_events:
+            event_type = vt
+    if vlm_recommendation and str(vlm_recommendation).strip() and recommendation == "Continue scheduled autonomous patrol.":
+        recommendation = str(vlm_recommendation).strip()
 
     zone_mult = float(ZONES.get(tel.zone, {}).get("risk_multiplier", 1.0))
     if risk_score >= 30:

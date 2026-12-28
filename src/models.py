@@ -167,3 +167,4 @@ class PipelineResult:
     avg_fast_path_ms: float
     avg_slow_path_ms: float
     est_tokens_saved_pct: float
+    vlm_errors: list[str] = field(default_factory=list)

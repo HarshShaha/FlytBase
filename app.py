@@ -23,7 +23,7 @@ from src.pipeline import run_pipeline
 from src.property_config import ZONES
 from src.qa_agent import answer_followup_question
 from src.scenarios import get_all_scenarios
-from src.vlm_provider import get_effective_api_key
+from src.vlm_provider import AVAILABLE_GEMINI_MODELS, get_effective_api_key
 
 st.set_page_config(
     page_title="SentinelDock | Drone Security Analyst Agent",
@@ -138,6 +138,8 @@ def init_state() -> None:
         st.session_state.chat_history = {}  # scenario_id -> list[dict]
     if "frame_bytes_map" not in st.session_state:
         st.session_state.frame_bytes_map = {}
+    if "vlm_cache" not in st.session_state:
+        st.session_state.vlm_cache = {}
 
 
 def build_zone_map(frames, selected_frame_id: str) -> go.Figure:
@@ -272,22 +274,31 @@ with st.sidebar:
     if sampling_mode == "motion_gated":
         motion_thresh = st.slider("Motion Gate Threshold (τ)", 0.05, 0.60, 0.22, 0.01)
 
-    with st.expander("Optional Live VLM (Gemini 2.5 Flash)"):
+    with st.expander("Live VLM (Gemini)", expanded=(active_sid == "uploaded_session")):
         user_api_key = st.text_input(
             "Gemini API Key (optional)",
             type="password",
-            help="Leave blank to use deterministic telemetry-fused local mode + offline CV heuristics.",
+            help="Paste your Google AI Studio key to run real multimodal frame analysis & Q&A.",
+        )
+        gemini_model = st.selectbox(
+            "Gemini Model",
+            AVAILABLE_GEMINI_MODELS,
+            index=0,
+            help="If 2.5-flash hits quota/404 on your key, try 2.5-flash-lite or 2.0-flash.",
         )
         use_live_vlm = st.checkbox(
             "Enable live Gemini calls",
-            value=False,
-            help="Calls Gemini 2.5 Flash for uploaded media captioning and Q&A synthesis when a key is provided.",
+            value=bool(get_effective_api_key(user_api_key) and active_sid == "uploaded_session"),
+            help="Calls Gemini on each uploaded frame (cached in session so scrubbing won't burn quota).",
         )
+        if st.session_state.vlm_cache and st.button("Clear VLM Cache / Re-run", width="stretch"):
+            st.session_state.vlm_cache.clear()
+            st.rerun()
 
     effective_key = get_effective_api_key(user_api_key)
     st.divider()
     st.markdown(
-        f"**Engine Mode:** `{'GEMINI 2.5 FLASH' if (use_live_vlm and effective_key) else 'LOCAL TELEMETRY-FUSED'}`\n\n"
+        f"**Engine Mode:** `{'LIVE ' + gemini_model.upper() if (use_live_vlm and effective_key) else 'LOCAL TELEMETRY-FUSED'}`\n\n"
         "**Architecture:**\n"
         "- ⚡ Fast Path: deterministic rules\n"
         "- 🧠 Slow Path: episodic memory agent\n"
@@ -313,18 +324,21 @@ injected = st.session_state.custom_frames.get(active_sid, [])
 all_raw_frames = [*base_frames, *injected]
 frame_bytes_lookup = {f.frame_id: f.image_bytes for f in all_raw_frames if f.image_bytes}
 
-# Run pipeline into fresh in-memory hybrid index (fast: <20ms offline!)
+# Run pipeline into fresh in-memory hybrid index (VLM results cached in session_state!)
 index_store = HybridFrameIndex(":memory:")
-result = run_pipeline(
-    scenario_id=active_sid,
-    scenario_name=sc_name,
-    raw_frames=all_raw_frames,
-    index_store=index_store,
-    sampling_mode=sampling_mode,
-    motion_threshold=motion_thresh,
-    api_key=effective_key,
-    use_live_vlm=use_live_vlm,
-)
+with st.spinner(f"Analyzing frames with {gemini_model}...") if (use_live_vlm and effective_key and active_sid == "uploaded_session") else st.container():
+    result = run_pipeline(
+        scenario_id=active_sid,
+        scenario_name=sc_name,
+        raw_frames=all_raw_frames,
+        index_store=index_store,
+        sampling_mode=sampling_mode,
+        motion_threshold=motion_thresh,
+        api_key=effective_key,
+        use_live_vlm=use_live_vlm,
+        model_name=gemini_model,
+        vlm_cache=st.session_state.vlm_cache,
+    )
 
 # ---------------------------------------------------------------------------
 # Hero Header + One-Sentence AI Summary + KPI Strip
@@ -339,6 +353,25 @@ st.markdown(
     """,
     unsafe_allow_html=True,
 )
+
+# Transparent VLM status / error reporting (never fail silently!)
+if result.vlm_errors:
+    st.warning(
+        f"**Gemini VLM fell back to local CV** ({len(result.vlm_errors)} frame error(s)). "
+        f"First error: `{result.vlm_errors[0]}`\n\n"
+        "Tip: Verify your API key has access to the selected model, check free-tier rate limits (`429`), "
+        "or try switching **Gemini Model** in the sidebar to `gemini-2.5-flash-lite` or `gemini-2.0-flash`."
+    )
+elif use_live_vlm and effective_key and result.analyzer_mode == "gemini_vlm":
+    st.success(
+        f"**Live Gemini VLM Active (`{gemini_model}`)** — analyzed `{sum(1 for f in result.frames if f.analyzer_mode == 'gemini_vlm')}/{len(result.frames)}` frame(s) "
+        "(cached in session so scrubbing won't re-call the API)."
+    )
+elif active_sid == "uploaded_session" and not (use_live_vlm and effective_key):
+    st.info(
+        "Running **offline CV heuristic scanner**. To analyze your uploaded frames with Gemini Vision, "
+        "paste your API key and check **Enable live Gemini calls** in the sidebar (**Live VLM** panel)."
+    )
 
 crit_n = sum(1 for a in result.alerts if a.severity == "CRITICAL")
 k1, k2, k3, k4, k5 = st.columns(5)
@@ -669,6 +702,7 @@ with tab_qa:
             result.entity_tracks,
             api_key=effective_key,
             use_live_llm=use_live_vlm,
+            model_name=gemini_model,
         )
         history.append({"q": clicked_starter, "a": ans.answer, "cites": ans.cited_frames, "mode": ans.mode})
 
@@ -684,6 +718,7 @@ with tab_qa:
             result.entity_tracks,
             api_key=effective_key,
             use_live_llm=use_live_vlm,
+            model_name=gemini_model,
         )
         history.append({"q": user_q, "a": ans.answer, "cites": ans.cited_frames, "mode": ans.mode})
 

@@ -171,3 +171,67 @@ def test_experiments_produce_valid_metrics():
     kw_hit3 = e3["summary"][0]["hit_at_3"]
     hy_hit3 = e3["summary"][1]["hit_at_3"]
     assert hy_hit3 >= kw_hit3
+
+
+def test_vlm_box2d_and_mime_and_error_visibility():
+    from src.vlm_provider import analyze_frame_with_provider, coerce_detections, detect_image_mime
+
+    assert detect_image_mime(b"\x89PNG\r\n\x1a\nxxxx") == "image/png"
+    assert detect_image_mime(b"\xff\xd8\xff\xe0xxxx") == "image/jpeg"
+
+    dets = coerce_detections(
+        [
+            {
+                "label": "person in hoodie",
+                "category": "person",
+                "confidence": 0.91,
+                "behavior": "running",
+                "box_2d": [300, 400, 750, 550],  # ymin, xmin, ymax, xmax (0..1000)
+            }
+        ]
+    )
+    assert len(dets) == 1
+    assert dets[0].bbox_norm == (0.4, 0.3, 0.55, 0.75)
+
+    # Missing key with use_live_vlm=True must surface a clear error instead of silent fallback
+    import io
+    from PIL import Image
+
+    buf = io.BytesIO()
+    Image.new("RGB", (8, 8), (20, 20, 25)).save(buf, format="JPEG")
+    raw = RawFrameInput(
+        frame_id="U-TEST",
+        frame_index=0,
+        telemetry=TelemetryPoint(timestamp="00:05:00", elapsed_sec=0.0, zone="Main Gate", camera_mode="NIGHT"),
+        image_bytes=buf.getvalue(),
+    )
+    _, mode, _, err = analyze_frame_with_provider(raw, "", api_key=None, use_live_vlm=True)
+    assert err is not None and "missing" in err.lower()
+    assert mode == "cv_heuristic"
+
+    # Pre-populated cache must return gemini_vlm without network calls
+    from src.vlm_provider import make_vlm_cache_key
+
+    cache = {
+        make_vlm_cache_key(raw, "gemini-2.5-flash"): {
+            "description": "Person running near white SUV at night.",
+            "event_type": "loitering",
+            "risk_score": 82,
+            "recommendation": "Track subject and alert operator.",
+            "detections": [
+                {
+                    "label": "person in hoodie",
+                    "category": "person",
+                    "confidence": 0.94,
+                    "behavior": "running",
+                    "box_2d": [450, 420, 820, 560],
+                }
+            ],
+        }
+    }
+    res_cached, mode_cached, _, err_cached = analyze_frame_with_provider(
+        raw, "", api_key="dummy-key", use_live_vlm=True, model_name="gemini-2.5-flash", vlm_cache=cache
+    )
+    assert err_cached is None
+    assert mode_cached == "gemini_vlm"
+    assert res_cached["risk_score"] == 82
