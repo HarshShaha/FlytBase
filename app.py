@@ -657,7 +657,7 @@ with tab_index:
             time_start=t_start.strip() or None,
             time_end=t_end.strip() or None,
             min_risk=int(min_risk),
-            limit=12,
+            limit=max(12, len(result.frames)),
         )
     else:
         hits = index_store.keyword_search(
@@ -665,7 +665,7 @@ with tab_index:
             search_q,
             zone=zone_filter,
             min_risk=int(min_risk),
-            limit=12,
+            limit=max(12, len(result.frames)),
         )
 
     st.markdown(f"**{len(hits)} matching frame(s)** via `{retrieval_mode}`")
@@ -837,7 +837,14 @@ with tab_inject:
         up_zone = uc1.selectbox("Assigned Zone", [z for z in ZONES.keys() if z != "Unknown"], key="up_zone")
         up_time = uc2.text_input("Clip Start Time (HH:MM)", "00:05", key="up_time")
         up_cam = uc3.selectbox("Camera Mode", ["NIGHT", "RGB", "THERMAL"], key="up_cam")
-        up_max = uc4.slider("Max Keyframes", 2, 10, 5, key="up_max", help="Fewer keyframes save free-tier Gemini quota.")
+        up_max = uc4.number_input(
+            "Max Keyframes (0 = no limit)",
+            min_value=0,
+            value=5,
+            step=1,
+            key="up_max",
+            help="Enter any frame count, or set 0 to extract all keyframes with no cap.",
+        )
 
         uploaded = st.file_uploader(
             "Upload Image (JPG/PNG) or Short Video (MP4/MOV/AVI)",
@@ -849,7 +856,7 @@ with tab_inject:
                 with st.spinner("Extracting motion-gated keyframes with OpenCV..."):
                     frames_out = extract_video_keyframes(
                         data,
-                        max_frames=int(up_max),
+                        max_frames=None if int(up_max) == 0 else int(up_max),
                         base_zone=up_zone,
                         start_time_hhmm=up_time,
                         camera_mode=up_cam,

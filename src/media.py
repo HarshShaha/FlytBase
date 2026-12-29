@@ -223,7 +223,7 @@ def render_frame_hud(
 
 def extract_video_keyframes(
     video_bytes: bytes,
-    max_frames: int = 12,
+    max_frames: int | None = None,
     motion_threshold: float = 0.06,
     base_zone: str = "Main Gate",
     start_time_hhmm: str = "00:00",
@@ -249,7 +249,8 @@ def extract_video_keyframes(
         except Exception:
             hh, mm = 12, 0
 
-        while cap.isOpened() and len(selected) < max_frames:
+        unlimited = max_frames is None or max_frames <= 0
+        while cap.isOpened() and (unlimited or len(selected) < max_frames):
             ret, bgr = cap.read()
             if not ret:
                 break
