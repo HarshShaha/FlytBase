@@ -1,0 +1,307 @@
+{
+  "total_frames": 24,
+  "raw_assets": [
+    "dock_day_empty.png",
+    "fence_day_empty.png",
+    "fence_night_breach.png",
+    "garage_day_pickup.png",
+    "garage_night_empty.png",
+    "gate_day_empty.png",
+    "gate_day_pickup.png",
+    "gate_night_person.png",
+    "loading_day_delivery.png",
+    "loading_day_empty.png",
+    "warehouse_smoke_emergency.png"
+  ],
+  "frames": [
+    {
+      "scenario_id": "after_hours_intrusion",
+      "frame_id": "F-001",
+      "timestamp": "11:58:00",
+      "zone": "Dock Pad",
+      "camera_mode": "RGB",
+      "image_asset": "dock_day_empty.png",
+      "expected_objects": [],
+      "caption": "Clear daytime launch from rooftop dock pad. Empty driveway and quiet perimeter.",
+      "hud_file": "sample_frames/after_hours_intrusion/F-001_1158_dock_pad.jpg"
+    },
+    {
+      "scenario_id": "after_hours_intrusion",
+      "frame_id": "F-002",
+      "timestamp": "11:59:10",
+      "zone": "Main Gate",
+      "camera_mode": "RGB",
+      "image_asset": "gate_day_empty.png",
+      "expected_objects": [],
+      "caption": "No vehicles or pedestrians at the open main gate; pavement empty.",
+      "hud_file": "sample_frames/after_hours_intrusion/F-002_1159_main_gate.jpg"
+    },
+    {
+      "scenario_id": "after_hours_intrusion",
+      "frame_id": "F-003",
+      "timestamp": "12:00:15",
+      "zone": "Main Gate",
+      "camera_mode": "RGB",
+      "image_asset": "gate_day_pickup.png",
+      "expected_objects": [
+        "blue Ford F150"
+      ],
+      "caption": "A blue Ford F150 pickup truck stops just inside the open black metal main gate.",
+      "hud_file": "sample_frames/after_hours_intrusion/F-003_1200_main_gate.jpg"
+    },
+    {
+      "scenario_id": "after_hours_intrusion",
+      "frame_id": "F-004",
+      "timestamp": "12:01:40",
+      "zone": "Garage",
+      "camera_mode": "RGB",
+      "image_asset": "garage_day_pickup.png",
+      "expected_objects": [
+        "blue Ford F150"
+      ],
+      "caption": "The blue Ford F150 pickup truck is parked directly outside the closed 2-bay garage doors.",
+      "hud_file": "sample_frames/after_hours_intrusion/F-004_1201_garage.jpg"
+    },
+    {
+      "scenario_id": "after_hours_intrusion",
+      "frame_id": "F-005",
+      "timestamp": "13:10:00",
+      "zone": "Loading Bay",
+      "camera_mode": "RGB",
+      "image_asset": "loading_day_delivery.png",
+      "expected_objects": [
+        "white delivery box truck",
+        "worker in high-vis vest"
+      ],
+      "caption": "Scheduled white box delivery truck backed into loading bay; worker in high-vis yellow vest unloading pallet.",
+      "hud_file": "sample_frames/after_hours_intrusion/F-005_1310_loading_bay.jpg"
+    },
+    {
+      "scenario_id": "after_hours_intrusion",
+      "frame_id": "F-006",
+      "timestamp": "14:05:00",
+      "zone": "North Fence",
+      "camera_mode": "RGB",
+      "image_asset": "fence_day_empty.png",
+      "expected_objects": [],
+      "caption": "Daytime perimeter sweep along north chain-link fence. Trees calm, no activity.",
+      "hud_file": "sample_frames/after_hours_intrusion/F-006_1405_north_fence.jpg"
+    },
+    {
+      "scenario_id": "after_hours_intrusion",
+      "frame_id": "F-007",
+      "timestamp": "14:06:15",
+      "zone": "North Fence",
+      "camera_mode": "RGB",
+      "image_asset": "fence_day_empty.png",
+      "expected_objects": [],
+      "caption": "Static view of north perimeter fence and grassy easement; no movement.",
+      "hud_file": "sample_frames/after_hours_intrusion/F-007_1406_north_fence.jpg"
+    },
+    {
+      "scenario_id": "after_hours_intrusion",
+      "frame_id": "F-008",
+      "timestamp": "17:22:00",
+      "zone": "Main Gate",
+      "camera_mode": "RGB",
+      "image_asset": "gate_day_pickup.png",
+      "expected_objects": [
+        "blue Ford F150"
+      ],
+      "caption": "Blue Ford F150 pickup truck returned and entered through the main gate a second time today.",
+      "hud_file": "sample_frames/after_hours_intrusion/F-008_1722_main_gate.jpg"
+    },
+    {
+      "scenario_id": "after_hours_intrusion",
+      "frame_id": "F-009",
+      "timestamp": "23:18:00",
+      "zone": "Garage",
+      "camera_mode": "NIGHT",
+      "image_asset": "garage_night_empty.png",
+      "expected_objects": [],
+      "caption": "Quiet night sweep of the garage apron. Doors closed, lights nominal.",
+      "hud_file": "sample_frames/after_hours_intrusion/F-009_2318_garage.jpg"
+    },
+    {
+      "scenario_id": "after_hours_intrusion",
+      "frame_id": "F-010",
+      "timestamp": "00:01:00",
+      "zone": "Main Gate",
+      "camera_mode": "NIGHT",
+      "image_asset": "gate_night_person.png",
+      "expected_objects": [
+        "person in dark hoodie"
+      ],
+      "caption": "Lone person in a dark hoodie standing beside the closed main gate keypad at midnight.",
+      "hud_file": "sample_frames/after_hours_intrusion/F-010_0001_main_gate.jpg"
+    },
+    {
+      "scenario_id": "after_hours_intrusion",
+      "frame_id": "F-011",
+      "timestamp": "00:04:15",
+      "zone": "Main Gate",
+      "camera_mode": "NIGHT",
+      "image_asset": "gate_night_person.png",
+      "expected_objects": [
+        "person in dark hoodie"
+      ],
+      "caption": "Same person in dark hoodie still loitering at the main gate keypad after more than 3 minutes.",
+      "hud_file": "sample_frames/after_hours_intrusion/F-011_0004_main_gate.jpg"
+    },
+    {
+      "scenario_id": "after_hours_intrusion",
+      "frame_id": "F-012",
+      "timestamp": "00:09:30",
+      "zone": "North Fence",
+      "camera_mode": "NIGHT",
+      "image_asset": "fence_night_breach.png",
+      "expected_objects": [
+        "person with backpack"
+      ],
+      "caption": "Person in dark clothing with a backpack crouched beside the north chain-link perimeter fence in shadow.",
+      "hud_file": "sample_frames/after_hours_intrusion/F-012_0009_north_fence.jpg"
+    },
+    {
+      "scenario_id": "normal_day_shift",
+      "frame_id": "N-001",
+      "timestamp": "08:30:00",
+      "zone": "Dock Pad",
+      "camera_mode": "RGB",
+      "image_asset": "dock_day_empty.png",
+      "expected_objects": [],
+      "caption": "Morning launch check over empty compound.",
+      "hud_file": "sample_frames/normal_day_shift/N-001_0830_dock_pad.jpg"
+    },
+    {
+      "scenario_id": "normal_day_shift",
+      "frame_id": "N-002",
+      "timestamp": "09:15:00",
+      "zone": "Loading Bay",
+      "camera_mode": "RGB",
+      "image_asset": "loading_day_delivery.png",
+      "expected_objects": [
+        "white delivery box truck",
+        "worker in high-vis vest"
+      ],
+      "caption": "Scheduled white commercial delivery box truck arriving neatly at loading bay with vest worker.",
+      "hud_file": "sample_frames/normal_day_shift/N-002_0915_loading_bay.jpg"
+    },
+    {
+      "scenario_id": "normal_day_shift",
+      "frame_id": "N-003",
+      "timestamp": "10:02:00",
+      "zone": "Main Gate",
+      "camera_mode": "RGB",
+      "image_asset": "gate_day_empty.png",
+      "expected_objects": [],
+      "caption": "Quiet mid-morning gate sweep; sunlight shadows drifting slightly.",
+      "hud_file": "sample_frames/normal_day_shift/N-003_1002_main_gate.jpg"
+    },
+    {
+      "scenario_id": "normal_day_shift",
+      "frame_id": "N-004",
+      "timestamp": "11:40:00",
+      "zone": "North Fence",
+      "camera_mode": "RGB",
+      "image_asset": "fence_day_empty.png",
+      "expected_objects": [],
+      "caption": "Clear north perimeter fence sweep; trees swaying gently in wind (no people or vehicles).",
+      "hud_file": "sample_frames/normal_day_shift/N-004_1140_north_fence.jpg"
+    },
+    {
+      "scenario_id": "normal_day_shift",
+      "frame_id": "N-005",
+      "timestamp": "12:00:00",
+      "zone": "Garage",
+      "camera_mode": "RGB",
+      "image_asset": "garage_day_pickup.png",
+      "expected_objects": [
+        "blue Ford F150"
+      ],
+      "caption": "Blue Ford F150 parked at garage during lunch shift (single scheduled visit).",
+      "hud_file": "sample_frames/normal_day_shift/N-005_1200_garage.jpg"
+    },
+    {
+      "scenario_id": "normal_day_shift",
+      "frame_id": "N-006",
+      "timestamp": "13:15:00",
+      "zone": "North Fence",
+      "camera_mode": "RGB",
+      "image_asset": "fence_day_empty.png",
+      "expected_objects": [],
+      "caption": "Routine afternoon check of north fence; clear visibility.",
+      "hud_file": "sample_frames/normal_day_shift/N-006_1315_north_fence.jpg"
+    },
+    {
+      "scenario_id": "normal_day_shift",
+      "frame_id": "N-007",
+      "timestamp": "15:45:00",
+      "zone": "Main Gate",
+      "camera_mode": "RGB",
+      "image_asset": "gate_day_empty.png",
+      "expected_objects": [],
+      "caption": "Clean asphalt driveway, gate secure, zero anomalies.",
+      "hud_file": "sample_frames/normal_day_shift/N-007_1545_main_gate.jpg"
+    },
+    {
+      "scenario_id": "emergency_degraded",
+      "frame_id": "E-001",
+      "timestamp": "16:40:00",
+      "zone": "Loading Bay",
+      "camera_mode": "RGB",
+      "image_asset": "loading_day_empty.png",
+      "expected_objects": [],
+      "caption": "Late afternoon patrol above rear loading bay; calm air.",
+      "hud_file": "sample_frames/emergency_degraded/E-001_1640_loading_bay.jpg"
+    },
+    {
+      "scenario_id": "emergency_degraded",
+      "frame_id": "E-002",
+      "timestamp": "16:42:10",
+      "zone": "Loading Bay",
+      "camera_mode": "RGB",
+      "image_asset": "warehouse_smoke_emergency.png",
+      "expected_objects": [
+        "smoke plume and orange glow"
+      ],
+      "caption": "Grey-white smoke plume and small orange glow rising from utility enclosure behind loading bay.",
+      "hud_file": "sample_frames/emergency_degraded/E-002_1642_loading_bay.jpg"
+    },
+    {
+      "scenario_id": "emergency_degraded",
+      "frame_id": "E-003",
+      "timestamp": "16:43:00",
+      "zone": "Unknown",
+      "camera_mode": "RGB",
+      "image_asset": "warehouse_smoke_emergency.png",
+      "expected_objects": [
+        "smoke plume"
+      ],
+      "caption": "Video stream shows persistent smoke near loading bay, but GPS/altitude telemetry packet dropped.",
+      "hud_file": "sample_frames/emergency_degraded/E-003_1643_unknown.jpg"
+    },
+    {
+      "scenario_id": "emergency_degraded",
+      "frame_id": "E-004",
+      "timestamp": "16:44:20",
+      "zone": "North Fence",
+      "camera_mode": "RGB",
+      "image_asset": "fence_day_empty.png",
+      "expected_objects": [],
+      "caption": "Drone orbiting away from smoke plume; battery dropping below 20% safety reserve.",
+      "hud_file": "sample_frames/emergency_degraded/E-004_1644_north_fence.jpg"
+    },
+    {
+      "scenario_id": "emergency_degraded",
+      "frame_id": "E-005",
+      "timestamp": "16:45:40",
+      "zone": "Dock Pad",
+      "camera_mode": "RGB",
+      "image_asset": "dock_day_empty.png",
+      "expected_objects": [],
+      "caption": "Critical battery (13.2%) approaching rooftop dock pad for forced Return-to-Home landing.",
+      "hud_file": "sample_frames/emergency_degraded/E-005_1645_dock_pad.jpg"
+    }
+  ],
+  "blind_vlm_assets": {}
+}
