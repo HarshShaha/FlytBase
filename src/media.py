@@ -190,8 +190,11 @@ def render_frame_hud(
             box_col = (52, 211, 153, 240)
 
         draw.rectangle((x1, y1, x2, y2), outline=box_col, width=3)
-        tag = f"{det.label} {det.confidence:.0%}"
-        tw = max(110, len(tag) * 8 + 12)
+        tag = f"{det.label}  {det.confidence:.0%}"
+        try:
+            tw = int(draw.textlength(tag, font=font_sm)) + 14
+        except AttributeError:
+            tw = max(110, len(tag) * 9 + 14)
         lx1 = x1
         lx2 = min(width - 8, x1 + tw)
         # Prefer above box; flip below box if it collides with an existing label or box top

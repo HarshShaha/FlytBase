@@ -786,11 +786,48 @@ with tab_inject:
                 fc7, fc8 = st.columns(2)
                 inj_mode = fc7.selectbox("Camera Mode", ["NIGHT", "RGB", "THERMAL"])
                 inj_drop = fc8.checkbox("Simulate Telemetry / GPS Dropout", value=False)
+                inj_img = st.file_uploader(
+                    "Attach Custom Frame Image (optional — auto-matches a realistic compound frame if omitted)",
+                    type=["jpg", "jpeg", "png"],
+                    key="inj_img",
+                )
                 submitted = st.form_submit_button("Inject Frame & Re-Run Agent", type="primary")
 
             if submitted:
                 existing = st.session_state.custom_frames.setdefault(active_sid, [])
                 fid = f"DYN-{len(existing) + 1:03d}"
+                custom_bytes = inj_img.read() if inj_img is not None else None
+
+                # Pick a photorealistic matching frame + pixel-tight bbox (never draw fake boxes on procedural roads)
+                lbl_low = inj_label.lower()
+                matched_asset = ""
+                matched_bbox: tuple[float, float, float, float] | None = None
+                if custom_bytes is None:
+                    if inj_cat == "person" and inj_zone == "Main Gate" and "red" in lbl_low:
+                        matched_asset, matched_bbox = "gate_night_red_jacket.png", (0.60, 0.47, 0.65, 0.65)
+                    elif inj_cat == "person" and inj_zone == "Main Gate" and inj_mode == "NIGHT":
+                        matched_asset, matched_bbox = "gate_night_person.png", (0.54, 0.43, 0.61, 0.74)
+                    elif inj_cat == "person" and inj_zone == "North Fence":
+                        matched_asset, matched_bbox = "fence_night_breach.png", (0.39, 0.55, 0.46, 0.72)
+                    elif inj_cat == "hazard":
+                        matched_asset, matched_bbox = "warehouse_smoke_emergency.png", (0.48, 0.01, 0.81, 0.56)
+                    elif inj_cat == "vehicle" and inj_zone == "Main Gate":
+                        matched_asset, matched_bbox = "gate_day_pickup.png", (0.52, 0.58, 0.67, 0.88)
+                    elif inj_cat == "vehicle" and inj_zone == "Garage":
+                        matched_asset, matched_bbox = "garage_day_pickup.png", (0.39, 0.55, 0.57, 0.80)
+                    elif inj_cat == "vehicle" and inj_zone == "Loading Bay":
+                        matched_asset, matched_bbox = "loading_day_delivery.png", (0.45, 0.29, 0.65, 0.53)
+                    else:
+                        empty_map = {
+                            "Main Gate": "gate_day_empty.png",
+                            "Garage": "garage_night_empty.png" if inj_mode == "NIGHT" else "dock_day_empty.png",
+                            "Loading Bay": "loading_day_empty.png",
+                            "North Fence": "fence_day_empty.png",
+                            "Dock Pad": "dock_day_empty.png",
+                        }
+                        matched_asset = empty_map.get(inj_zone, "dock_day_empty.png")
+                        matched_bbox = None
+
                 dets = []
                 if inj_cat != "none":
                     dets.append(
@@ -799,7 +836,7 @@ with tab_inject:
                             category=inj_cat,  # type: ignore[arg-type]
                             confidence=0.92,
                             attributes={"source": "dynamic_injection"},
-                            bbox_norm=(0.38, 0.36, 0.62, 0.72),
+                            bbox_norm=matched_bbox,
                             signature=f"{inj_cat}:{inj_label.lower().replace(' ', '_')}",
                             behavior=inj_beh,
                         )
@@ -818,6 +855,8 @@ with tab_inject:
                         gps_lock=not inj_drop,
                     ),
                     visual_caption_hint=inj_cap,
+                    image_asset=matched_asset,
+                    image_bytes=custom_bytes,
                     motion_score=0.78,
                     detections_hint=dets,
                     is_night=(inj_mode == "NIGHT"),
