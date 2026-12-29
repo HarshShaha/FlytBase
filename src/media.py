@@ -171,7 +171,8 @@ def render_frame_hud(
         draw.line([(x0, y0), (x0 + sx * b_len, y0)], fill=b_col, width=2)
         draw.line([(x0, y0), (x0, y0 + sy * b_len)], fill=b_col, width=2)
 
-    # Detection bounding boxes
+    # Detection bounding boxes (with basic label-overlap avoidance)
+    placed_label_rects: list[tuple[int, int, int, int]] = []
     for det in frame.detections:
         if not det.bbox_norm:
             continue
@@ -191,9 +192,18 @@ def render_frame_hud(
         draw.rectangle((x1, y1, x2, y2), outline=box_col, width=3)
         tag = f"{det.label} {det.confidence:.0%}"
         tw = max(110, len(tag) * 8 + 12)
+        lx1 = x1
+        lx2 = min(width - 8, x1 + tw)
+        # Prefer above box; flip below box if it collides with an existing label or box top
         ty = max(44, y1 - 24)
-        draw.rectangle((x1, ty, min(width - 8, x1 + tw), ty + 22), fill=box_col)
-        draw.text((x1 + 6, ty + 3), tag, fill=(11, 17, 32, 255), font=font_sm)
+        cand = (lx1, ty, lx2, ty + 22)
+        collides = any(not (cand[2] < r[0] or cand[0] > r[2] or cand[3] < r[1] or cand[1] > r[3]) for r in placed_label_rects)
+        if collides or (y1 - 24 < 44):
+            ty = min(height - 60, y2 + 3)
+            cand = (lx1, ty, lx2, ty + 22)
+        placed_label_rects.append(cand)
+        draw.rectangle(cand, fill=box_col)
+        draw.text((lx1 + 6, ty + 3), tag, fill=(11, 17, 32, 255), font=font_sm)
 
     # Bottom telemetry bar
     alt_s = f"{frame.altitude_m:.1f}m" if frame.altitude_m is not None else "N/A"

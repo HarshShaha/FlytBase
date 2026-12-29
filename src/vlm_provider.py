@@ -9,7 +9,7 @@ import re
 import time
 from typing import Any
 
-from .media import heuristic_analyze_image
+from .media import ASSETS_DIR, heuristic_analyze_image
 from .models import Detection, RawFrameInput
 from .property_config import is_after_hours
 
@@ -48,8 +48,22 @@ def detect_image_mime(data: bytes) -> str:
     return "image/jpeg"
 
 
+def _resolve_frame_image_bytes(frame: RawFrameInput) -> bytes | None:
+    if frame.image_bytes:
+        return frame.image_bytes
+    if frame.image_asset:
+        asset_path = ASSETS_DIR / frame.image_asset
+        if asset_path.exists():
+            try:
+                return asset_path.read_bytes()
+            except OSError:
+                return None
+    return None
+
+
 def make_vlm_cache_key(frame: RawFrameInput, model_name: str) -> str:
-    img_hash = hashlib.sha256(frame.image_bytes).hexdigest()[:12] if frame.image_bytes else "noimg"
+    img_bytes = _resolve_frame_image_bytes(frame)
+    img_hash = hashlib.sha256(img_bytes).hexdigest()[:12] if img_bytes else "noimg"
     t = frame.telemetry
     return f"{model_name}|{frame.frame_id}|{img_hash}|{t.timestamp}|{t.zone}|{t.camera_mode}|{t.telemetry_missing}"
 
@@ -143,9 +157,10 @@ def analyze_frame_with_provider(
                 client = genai.Client(api_key=resolved_key)
                 prompt = build_v2_prompt(frame, memory_summary)
                 contents: list[Any] = [prompt]
-                if frame.image_bytes:
-                    mime = detect_image_mime(frame.image_bytes)
-                    contents.append(types.Part.from_bytes(data=frame.image_bytes, mime_type=mime))
+                img_bytes = _resolve_frame_image_bytes(frame)
+                if img_bytes:
+                    mime = detect_image_mime(img_bytes)
+                    contents.append(types.Part.from_bytes(data=img_bytes, mime_type=mime))
                 elif frame.visual_caption_hint:
                     contents.append(f"Visual scene description: {frame.visual_caption_hint}")
 
@@ -153,11 +168,27 @@ def analyze_frame_with_provider(
                     response_mime_type="application/json",
                     temperature=0.1,
                 )
-                resp = client.models.generate_content(
-                    model=model_name,
-                    contents=contents,
-                    config=cfg,
-                )
+                last_exc: Exception | None = None
+                resp = None
+                for attempt in range(2):
+                    try:
+                        resp = client.models.generate_content(
+                            model=model_name,
+                            contents=contents,
+                            config=cfg,
+                        )
+                        last_exc = None
+                        break
+                    except Exception as exc:
+                        last_exc = exc
+                        err_str = str(exc)
+                        is_transient = ("503" in err_str or "UNAVAILABLE" in err_str or "500" in err_str)
+                        if is_transient and attempt == 0:
+                            time.sleep(1.2)
+                            continue
+                        raise
+                if last_exc is not None:
+                    raise last_exc
                 raw_text = (getattr(resp, "text", None) or "").strip()
                 parsed = _extract_json(raw_text)
                 if parsed and parsed.get("description"):

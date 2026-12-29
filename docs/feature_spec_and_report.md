@@ -3,7 +3,7 @@
 
 | Deliverable | Link |
 | --- | --- |
-| **Live Deployed App** | `<paste your deployed Streamlit Cloud / HF Spaces URL>` |
+| **Live Deployed App** | https://flytbase-harshshaha.streamlit.app/ |
 | **Video Walkthrough (5–8 min, voiced)** | `<paste your unlisted YouTube / Loom / Drive link>` |
 | **Report PDF / Google Doc** | This document (export to PDF or paste into Google Docs, share as *Anyone with the link can view*) |
 
